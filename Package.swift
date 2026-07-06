@@ -25,16 +25,12 @@ let package = Package(
     targets: [
         .target(
             name: "MacooInstallerHelperCore",
-            resources: [
-                .process("Resources")
-            ]
+            exclude: ["Resources"]
         ),
         .executableTarget(
             name: "MacooInstallerHelperApp",
             dependencies: ["MacooInstallerHelperCore"],
-            resources: [
-                .process("Resources")
-            ]
+            exclude: ["Resources"]
         ),
         .executableTarget(
             name: "MacooInstallerHelperCoreTestRunner",

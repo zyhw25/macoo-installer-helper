@@ -7,8 +7,12 @@ func testChinesePreferredLanguageUsesSimplifiedChineseStrings() throws {
     try expectEqual(localization.string(.anywhereTitle), "任何来源")
     try expectEqual(localization.string(.anywhereOn), "任何来源：开启")
     try expectEqual(
-        localization.string(.openSettingsManualInstruction),
+        localization.string(.openSettingsEnableAnywhereInstruction),
         "已打开“安全性与隐私”，请在“允许以下来源的应用程序”选择“任何来源”。"
+    )
+    try expectEqual(
+        localization.string(.openSettingsDisableAnywhereInstruction),
+        "已打开“安全性与隐私”，请在“允许以下来源的应用程序”选择“App Store 与已知开发者”。"
     )
 }
 

@@ -15,4 +15,5 @@
 "anywhereTitle" = "Anywhere";
 "anywhereOn" = "Anywhere: On";
 "anywhereOff" = "Anywhere: Off";
-"openSettingsManualInstruction" = "Privacy & Security is open. Select 'Allow applications from anywhere' near the bottom.";
+"openSettingsEnableAnywhereInstruction" = "Privacy & Security is open. Select 'Anywhere' under 'Allow applications from'.";
+"openSettingsDisableAnywhereInstruction" = "Privacy & Security is open. Select 'App Store and identified developers' under 'Allow applications from'.";

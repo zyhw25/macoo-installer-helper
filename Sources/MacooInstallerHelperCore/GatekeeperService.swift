@@ -56,12 +56,17 @@ public struct GatekeeperService {
     }
 
     public func setAnywhereEnabled(_ enabled: Bool) -> GatekeeperToggleResult {
-        let arguments = [enabled ? "--master-disable" : "--master-enable"]
+        let arguments = [enabled ? "--global-disable" : "--global-enable"]
         let invocation = CommandInvocation(executablePath: "/usr/sbin/spctl", arguments: arguments)
 
         let result = commandRunner.run(invocation)
         if result.succeeded {
             return .changed
+        }
+
+        if !enabled {
+            settingsOpener.openPrivacyAndSecurity()
+            return .requiresManualSettings
         }
 
         let privilegedResult = privilegeRunner.runPrivileged(invocation)

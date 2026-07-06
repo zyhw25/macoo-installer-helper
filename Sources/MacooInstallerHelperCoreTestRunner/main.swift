@@ -15,9 +15,11 @@ let tests: [(String, () throws -> Void)] = [
     ("Repair rejects non-app path without commands", testRepairRejectsNonAppPathWithoutRunningCommands),
     ("Repair removes a real quarantine attribute from a temporary app", testRepairRemovesRealQuarantineAttributeFromTemporaryApp),
     ("Gatekeeper reads disabled assessments as anywhere on", testReadsDisabledAssessmentsAsAnywhereOn),
-    ("Gatekeeper enables anywhere with master disable", testEnablesAnywhereWithMasterDisableCommand),
-    ("Gatekeeper disables anywhere with master enable without privilege when possible", testDisablesAnywhereWithMasterEnableCommandWithoutPrivilegeWhenNormalCommandSucceeds),
-    ("Gatekeeper opens settings after failed privileged toggle", testFallsBackToPrivilegedToggleBeforeOpeningSystemSettings)
+    ("Gatekeeper enables anywhere with global disable", testEnablesAnywhereWithGlobalDisableCommand),
+    ("Gatekeeper disables anywhere with global enable without privilege when possible", testDisablesAnywhereWithGlobalEnableCommandWithoutPrivilegeWhenNormalCommandSucceeds),
+    ("Gatekeeper opens settings after failed privileged enable toggle", testEnablingAnywhereFallsBackToPrivilegedToggleBeforeOpeningSystemSettings),
+    ("Gatekeeper disables anywhere without privileged fallback", testDisablingAnywhereOpensSettingsWithoutRequestingPrivilegesWhenNormalCommandFails),
+    ("Packaged app uses signed-app-compatible resource layout", testPackagedAppUsesSignedAppCompatibleResourceLayout)
 ]
 
 var failures = 0

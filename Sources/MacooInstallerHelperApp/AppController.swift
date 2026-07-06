@@ -118,7 +118,7 @@ final class AppController: NSObject {
     private func makeLogoImageView() -> NSImageView {
         let imageView = NSImageView()
         imageView.translatesAutoresizingMaskIntoConstraints = false
-        if let logoURL = Bundle.module.url(forResource: "logo", withExtension: "png") {
+        if let logoURL = logoResourceURL() {
             imageView.image = NSImage(contentsOf: logoURL)
         }
         imageView.imageScaling = .scaleProportionallyUpOrDown
@@ -127,6 +127,18 @@ final class AppController: NSObject {
         imageView.layer?.cornerRadius = 8
         imageView.layer?.masksToBounds = true
         return imageView
+    }
+
+    private func logoResourceURL() -> URL? {
+        let sourceDirectoryURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+        let candidates = [
+            Bundle.main.url(forResource: "logo", withExtension: "png"),
+            Bundle.main.resourceURL?.appendingPathComponent("logo.png"),
+            sourceDirectoryURL.appendingPathComponent("Resources/logo.png")
+        ]
+
+        return candidates.compactMap { $0 }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     private func repairDroppedApp(at url: URL) {
@@ -156,7 +168,7 @@ final class AppController: NSObject {
             let state = refreshAnywhereState()
             if shouldEnableAnywhere && state != .on {
                 startManualSettingsRefresh(expected: .on)
-                statusLabel.stringValue = localization.string(.openSettingsManualInstruction)
+                statusLabel.stringValue = localization.string(.openSettingsEnableAnywhereInstruction)
             } else {
                 statusLabel.stringValue = localization.string(.waitingDrop)
             }
@@ -164,7 +176,9 @@ final class AppController: NSObject {
             let expectedState: AnywhereState = shouldEnableAnywhere ? .on : .off
             refreshAnywhereState()
             startManualSettingsRefresh(expected: expectedState)
-            statusLabel.stringValue = localization.string(.openSettingsManualInstruction)
+            statusLabel.stringValue = localization.string(
+                shouldEnableAnywhere ? .openSettingsEnableAnywhereInstruction : .openSettingsDisableAnywhereInstruction
+            )
         }
     }
 

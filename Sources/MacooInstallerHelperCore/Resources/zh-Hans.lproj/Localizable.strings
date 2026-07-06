@@ -15,4 +15,5 @@
 "anywhereTitle" = "任何来源";
 "anywhereOn" = "任何来源：开启";
 "anywhereOff" = "任何来源：关闭";
-"openSettingsManualInstruction" = "已打开“安全性与隐私”，请在“允许以下来源的应用程序”选择“任何来源”。";
+"openSettingsEnableAnywhereInstruction" = "已打开“安全性与隐私”，请在“允许以下来源的应用程序”选择“任何来源”。";
+"openSettingsDisableAnywhereInstruction" = "已打开“安全性与隐私”，请在“允许以下来源的应用程序”选择“App Store 与已知开发者”。";

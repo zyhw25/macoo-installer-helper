@@ -18,7 +18,8 @@ public enum LocalizationKey: Sendable {
     case anywhereTitle
     case anywhereOn
     case anywhereOff
-    case openSettingsManualInstruction
+    case openSettingsEnableAnywhereInstruction
+    case openSettingsDisableAnywhereInstruction
 }
 
 public struct Localization {
@@ -64,7 +65,8 @@ public struct Localization {
         .anywhereTitle: "任何来源",
         .anywhereOn: "任何来源：开启",
         .anywhereOff: "任何来源：关闭",
-        .openSettingsManualInstruction: "已打开“安全性与隐私”，请在“允许以下来源的应用程序”选择“任何来源”。"
+        .openSettingsEnableAnywhereInstruction: "已打开“安全性与隐私”，请在“允许以下来源的应用程序”选择“任何来源”。",
+        .openSettingsDisableAnywhereInstruction: "已打开“安全性与隐私”，请在“允许以下来源的应用程序”选择“App Store 与已知开发者”。"
     ]
 
     private static let en: [LocalizationKey: String] = [
@@ -85,6 +87,7 @@ public struct Localization {
         .anywhereTitle: "Anywhere",
         .anywhereOn: "Anywhere: On",
         .anywhereOff: "Anywhere: Off",
-        .openSettingsManualInstruction: "Privacy & Security is open. Select 'Allow applications from anywhere' near the bottom."
+        .openSettingsEnableAnywhereInstruction: "Privacy & Security is open. Select 'Anywhere' under 'Allow applications from'.",
+        .openSettingsDisableAnywhereInstruction: "Privacy & Security is open. Select 'App Store and identified developers' under 'Allow applications from'."
     ]
 }
