@@ -1,0 +1,111 @@
+import Foundation
+import MacooInstallerHelperCore
+
+func testRepairUsesStructuredXattrArgumentsAndOpensAppAfterVerification() throws {
+    try withTemporaryDirectory { temporaryDirectory in
+        let appURL = try makeAppBundle(named: "My App.app", in: temporaryDirectory)
+        let runner = FakeCommandRunner(results: [
+            CommandResult(exitCode: 0, standardOutput: "", standardError: ""),
+            CommandResult(exitCode: 1, standardOutput: "", standardError: "No such xattr: com.apple.quarantine")
+        ])
+        let privilegeRunner = FakePrivilegeRunner()
+        let opener = FakeAppOpener()
+        let service = AppRepairService(
+            commandRunner: runner,
+            privilegeRunner: privilegeRunner,
+            opener: opener,
+            validator: AppBundleValidator()
+        )
+
+        let result = service.repairAndOpen(appURL)
+
+        try expectEqual(result, .repairedAndOpened)
+        try expectEqual(runner.commands[0].executablePath, "/usr/bin/xattr")
+        try expectEqual(runner.commands[0].arguments, ["-rd", "com.apple.quarantine", appURL.path])
+        try expectEqual(runner.commands[1].arguments, ["-p", "com.apple.quarantine", appURL.path])
+        try expectEqual(privilegeRunner.commands, [])
+        try expectEqual(opener.openedURLs, [appURL])
+    }
+}
+
+func testRepairRetriesWithPrivilegesWhenNormalRemovalDoesNotClearQuarantine() throws {
+    try withTemporaryDirectory { temporaryDirectory in
+        let appURL = try makeAppBundle(named: "Locked.app", in: temporaryDirectory)
+        let runner = FakeCommandRunner(results: [
+            CommandResult(exitCode: 1, standardOutput: "", standardError: "Permission denied"),
+            CommandResult(exitCode: 0, standardOutput: "0081;blocked", standardError: ""),
+            CommandResult(exitCode: 1, standardOutput: "", standardError: "No such xattr: com.apple.quarantine")
+        ])
+        let privilegeRunner = FakePrivilegeRunner(results: [
+            CommandResult(exitCode: 0, standardOutput: "", standardError: "")
+        ])
+        let opener = FakeAppOpener()
+        let service = AppRepairService(
+            commandRunner: runner,
+            privilegeRunner: privilegeRunner,
+            opener: opener,
+            validator: AppBundleValidator()
+        )
+
+        let result = service.repairAndOpen(appURL)
+
+        try expectEqual(result, .repairedAndOpened)
+        try expectEqual(privilegeRunner.commands.map(\.arguments), [
+            ["-rd", "com.apple.quarantine", appURL.path]
+        ])
+        try expectEqual(opener.openedURLs, [appURL])
+    }
+}
+
+func testRepairRejectsNonAppPathWithoutRunningCommands() throws {
+    try withTemporaryDirectory { temporaryDirectory in
+        let fileURL = temporaryDirectory.appendingPathComponent("tool.zip")
+        try Data().write(to: fileURL)
+        let runner = FakeCommandRunner()
+        let service = AppRepairService(
+            commandRunner: runner,
+            privilegeRunner: FakePrivilegeRunner(),
+            opener: FakeAppOpener(),
+            validator: AppBundleValidator()
+        )
+
+        let result = service.repairAndOpen(fileURL)
+
+        try expectEqual(result, .invalidApp)
+        try expectEqual(runner.commands, [])
+    }
+}
+
+func testRepairRemovesRealQuarantineAttributeFromTemporaryApp() throws {
+    try withTemporaryDirectory { temporaryDirectory in
+        let appURL = try makeAppBundle(named: "Real Quarantine.app", in: temporaryDirectory)
+        let quarantineValue = "0081;MacooTest;Safari;"
+        let setResult = ProcessCommandRunner().run(CommandInvocation(
+            executablePath: "/usr/bin/xattr",
+            arguments: ["-w", "com.apple.quarantine", quarantineValue, appURL.path]
+        ))
+        try expectEqual(setResult.exitCode, 0, "test setup should write quarantine attribute")
+
+        let service = AppRepairService(
+            commandRunner: ProcessCommandRunner(),
+            privilegeRunner: FakePrivilegeRunner(),
+            opener: FakeAppOpener(),
+            validator: AppBundleValidator()
+        )
+
+        let result = service.repairAndOpen(appURL)
+
+        try expectEqual(result, .repairedAndOpened)
+        let verifyResult = ProcessCommandRunner().run(CommandInvocation(
+            executablePath: "/usr/bin/xattr",
+            arguments: ["-p", "com.apple.quarantine", appURL.path]
+        ))
+        try expectTrue(verifyResult.exitCode != 0 || verifyResult.standardOutput.isEmpty)
+    }
+}
+
+private func makeAppBundle(named name: String, in directory: URL) throws -> URL {
+    let appURL = directory.appendingPathComponent(name, isDirectory: true)
+    try FileManager.default.createDirectory(at: appURL, withIntermediateDirectories: true)
+    return appURL
+}

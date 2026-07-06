@@ -1,0 +1,41 @@
+import Foundation
+
+let tests: [(String, () throws -> Void)] = [
+    ("Chinese preferred language uses Simplified Chinese", testChinesePreferredLanguageUsesSimplifiedChineseStrings),
+    ("Unsupported preferred language falls back to English", testUnsupportedPreferredLanguageFallsBackToEnglish),
+    ("Branding website URL is macoo.vip", testBrandingWebsiteURLIsMacooVip),
+    ("Branding style uses black website text and Macoo switch tint", testBrandingStyleUsesBlackWebsiteTextAndMacooSwitchTint),
+    ("Validator accepts existing app bundle directory", testAcceptsExistingAppBundleDirectory),
+    ("Validator rejects non-app file", testRejectsNonAppFile),
+    ("Validator rejects missing app bundle", testRejectsMissingAppBundle),
+    ("Shell quoter handles spaces and single quotes", testQuotesSpacesAndSingleQuotesForPrivilegedShellFallback),
+    ("Shell quoter handles empty argument", testQuotesEmptyArgument),
+    ("Repair uses structured xattr arguments and opens app", testRepairUsesStructuredXattrArgumentsAndOpensAppAfterVerification),
+    ("Repair retries with privileges", testRepairRetriesWithPrivilegesWhenNormalRemovalDoesNotClearQuarantine),
+    ("Repair rejects non-app path without commands", testRepairRejectsNonAppPathWithoutRunningCommands),
+    ("Repair removes a real quarantine attribute from a temporary app", testRepairRemovesRealQuarantineAttributeFromTemporaryApp),
+    ("Gatekeeper reads disabled assessments as anywhere on", testReadsDisabledAssessmentsAsAnywhereOn),
+    ("Gatekeeper enables anywhere with master disable", testEnablesAnywhereWithMasterDisableCommand),
+    ("Gatekeeper disables anywhere with master enable without privilege when possible", testDisablesAnywhereWithMasterEnableCommandWithoutPrivilegeWhenNormalCommandSucceeds),
+    ("Gatekeeper opens settings after failed privileged toggle", testFallsBackToPrivilegedToggleBeforeOpeningSystemSettings)
+]
+
+var failures = 0
+
+for (name, test) in tests {
+    do {
+        try test()
+        print("PASS \(name)")
+    } catch {
+        failures += 1
+        print("FAIL \(name): \(error)")
+    }
+}
+
+if failures == 0 {
+    print("All \(tests.count) checks passed.")
+    exit(0)
+}
+
+print("\(failures) check(s) failed.")
+exit(1)

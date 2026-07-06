@@ -1,0 +1,15 @@
+.DS_Store
+.build/
+.swiftpm/
+dist/
+output/
+
+# Local prototype/reference archives and extracted comparisons.
+a/
+b/
+Gatekeeper-Bypass-master.zip
+Sentinel-main.zip
+
+# macOS transient files
+*.swp
+*.tmp
