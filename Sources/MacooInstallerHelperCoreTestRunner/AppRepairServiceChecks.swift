@@ -104,6 +104,90 @@ func testRepairRemovesRealQuarantineAttributeFromTemporaryApp() throws {
     }
 }
 
+func testRepairRejectsDmgFileWithHelpfulError() throws {
+    try withTemporaryDirectory { temporaryDirectory in
+        let dmgURL = temporaryDirectory.appendingPathComponent("Installer.dmg")
+        try Data().write(to: dmgURL)
+        let runner = FakeCommandRunner()
+        let service = AppRepairService(
+            commandRunner: runner,
+            privilegeRunner: FakePrivilegeRunner(),
+            opener: FakeAppOpener(),
+            validator: AppBundleValidator()
+        )
+
+        let result = service.repairAndOpen(dmgURL)
+
+        try expectEqual(result, .dmgDropped)
+        try expectEqual(runner.commands, [])
+    }
+}
+
+func testRepairRejectsReadOnlyVolumeApp() throws {
+    try withTemporaryDirectory { temporaryDirectory in
+        let appURL = try makeAppBundle(named: "ReadOnly.app", in: temporaryDirectory)
+        let runner = FakeCommandRunner()
+        let fakeVolumeChecker = FakeVolumeChecker(isReadOnly: true)
+        let service = AppRepairService(
+            commandRunner: runner,
+            privilegeRunner: FakePrivilegeRunner(),
+            opener: FakeAppOpener(),
+            validator: AppBundleValidator(),
+            volumeChecker: fakeVolumeChecker
+        )
+
+        let result = service.repairAndOpen(appURL)
+
+        try expectEqual(result, .readOnlyVolume)
+        try expectEqual(runner.commands, [])
+    }
+}
+
+func testAdHocSignExecutesCodesignCommand() throws {
+    try withTemporaryDirectory { temporaryDirectory in
+        let appURL = try makeAppBundle(named: "SignMe.app", in: temporaryDirectory)
+        let runner = FakeCommandRunner(results: [
+            CommandResult(exitCode: 0, standardOutput: "", standardError: "")
+        ])
+        let service = AppRepairService(
+            commandRunner: runner,
+            privilegeRunner: FakePrivilegeRunner(),
+            opener: FakeAppOpener(),
+            validator: AppBundleValidator()
+        )
+
+        let success = service.adHocSign(appURL, usingPrivileges: false).succeeded
+
+        try expectTrue(success)
+        try expectEqual(runner.commands.first?.executablePath, "/usr/bin/codesign")
+        try expectEqual(runner.commands.first?.arguments, ["--force", "--deep", "--sign", "-", appURL.path])
+    }
+}
+
+func testAdHocSignFallsBackToPrivilegedWhenNeeded() throws {
+    try withTemporaryDirectory { temporaryDirectory in
+        let appURL = try makeAppBundle(named: "SignPrivileged.app", in: temporaryDirectory)
+        let runner = FakeCommandRunner(results: [
+            CommandResult(exitCode: 1, standardOutput: "", standardError: "permission denied")
+        ])
+        let privilegeRunner = FakePrivilegeRunner(results: [
+            CommandResult(exitCode: 0, standardOutput: "", standardError: "")
+        ])
+        let service = AppRepairService(
+            commandRunner: runner,
+            privilegeRunner: privilegeRunner,
+            opener: FakeAppOpener(),
+            validator: AppBundleValidator()
+        )
+
+        let success = service.adHocSign(appURL, usingPrivileges: true).succeeded
+
+        try expectTrue(success)
+        try expectEqual(privilegeRunner.commands.first?.executablePath, "/usr/bin/codesign")
+        try expectEqual(privilegeRunner.commands.first?.arguments, ["--force", "--deep", "--sign", "-", appURL.path])
+    }
+}
+
 private func makeAppBundle(named name: String, in directory: URL) throws -> URL {
     let appURL = directory.appendingPathComponent(name, isDirectory: true)
     try FileManager.default.createDirectory(at: appURL, withIntermediateDirectories: true)

@@ -20,7 +20,13 @@ public struct WorkspaceSystemSettingsOpener: SystemSettingsOpening {
     public init() {}
 
     public func openPrivacyAndSecurity() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy") else {
+        let urlString: String
+        if #available(macOS 13.0, *) {
+            urlString = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+        } else {
+            urlString = "x-apple.systempreferences:com.apple.preference.security?Privacy"
+        }
+        guard let url = URL(string: urlString) else {
             return
         }
         NSWorkspace.shared.open(url)
@@ -62,11 +68,6 @@ public struct GatekeeperService {
         let result = commandRunner.run(invocation)
         if result.succeeded {
             return .changed
-        }
-
-        if !enabled {
-            settingsOpener.openPrivacyAndSecurity()
-            return .requiresManualSettings
         }
 
         let privilegedResult = privilegeRunner.runPrivileged(invocation)

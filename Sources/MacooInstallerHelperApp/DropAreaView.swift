@@ -26,20 +26,67 @@ final class DropAreaView: NSView {
         nil
     }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
 
-        let radius: CGFloat = 8
-        let bounds = bounds.insetBy(dx: 1, dy: 1)
-        let path = NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)
-        (isDragActive ? NSColor.controlAccentColor.withAlphaComponent(0.12) : NSColor.controlBackgroundColor).setFill()
-        path.fill()
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
 
-        let dashPattern: [CGFloat] = [7, 5]
-        path.setLineDash(dashPattern, count: dashPattern.count, phase: 0)
-        path.lineWidth = 2
-        (isDragActive ? NSColor.controlAccentColor : NSColor.separatorColor).setStroke()
-        path.stroke()
+        let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let cardRect = bounds.insetBy(dx: 4, dy: 6)
+        let radius: CGFloat = 16
+        let cardPath = NSBezierPath(roundedRect: cardRect, xRadius: radius, yRadius: radius)
+
+        // 1. Ambient Aura Glow (极光微晕呼吸光)
+        context.saveGState()
+        let glowColor = isDark
+            ? NSColor(calibratedRed: 0.0, green: 0.48, blue: 1.0, alpha: isDragActive ? 0.50 : 0.28).cgColor
+            : NSColor(calibratedRed: 0.0, green: 0.48, blue: 1.0, alpha: isDragActive ? 0.35 : 0.18).cgColor
+        let glowBlur: CGFloat = isDragActive ? 36 : 28
+        context.setShadow(offset: CGSize(width: 0, height: -4), blur: glowBlur, color: glowColor)
+
+        let auraFill = isDark
+            ? NSColor(calibratedRed: 0.17, green: 0.18, blue: 0.23, alpha: isDragActive ? 0.85 : 0.75)
+            : NSColor(calibratedRed: 0.96, green: 0.98, blue: 1.0, alpha: isDragActive ? 0.90 : 0.80)
+        auraFill.setFill()
+        cardPath.fill()
+        context.restoreGState()
+
+        // 2. Elevation Depth Shadow & Subtle Frosted Gradient
+        context.saveGState()
+        let shadowColor = isDark ? CGColor(gray: 0, alpha: 0.40) : CGColor(gray: 0, alpha: 0.10)
+        context.setShadow(offset: CGSize(width: 0, height: -6), blur: 16, color: shadowColor)
+
+        let auraGradient = isDark
+            ? NSGradient(colors: [
+                NSColor(calibratedRed: 0.22, green: 0.25, blue: 0.32, alpha: 0.65),
+                NSColor(calibratedRed: 0.14, green: 0.15, blue: 0.20, alpha: 0.65)
+            ])
+            : NSGradient(colors: [
+                NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.90),
+                NSColor(calibratedRed: 0.92, green: 0.95, blue: 1.0, alpha: 0.65)
+            ])
+        auraGradient?.draw(in: cardPath, angle: -90)
+        context.restoreGState()
+
+        // 3. Luminous Accent Border
+        context.saveGState()
+        cardPath.lineWidth = 1.5
+        let borderStroke: NSColor
+        if isDragActive {
+            borderStroke = NSColor.controlAccentColor
+        } else if isDark {
+            borderStroke = NSColor(calibratedRed: 0.25, green: 0.55, blue: 1.0, alpha: 0.45)
+        } else {
+            borderStroke = NSColor(calibratedRed: 0.0, green: 0.45, blue: 1.0, alpha: 0.35)
+        }
+        borderStroke.setStroke()
+        cardPath.stroke()
+        context.restoreGState()
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {

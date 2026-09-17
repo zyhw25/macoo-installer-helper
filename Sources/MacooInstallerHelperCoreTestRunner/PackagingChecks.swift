@@ -19,6 +19,15 @@ func testPackagedAppUsesSignedAppCompatibleResourceLayout() throws {
         "logo.png must be copied as a normal app resource."
     )
 
+    var logoDarkIsFile: ObjCBool = false
+    let logoDarkURL = appURL
+        .appendingPathComponent("Contents/Resources", isDirectory: true)
+        .appendingPathComponent("logo_dark.png", isDirectory: false)
+    try expectTrue(
+        FileManager.default.fileExists(atPath: logoDarkURL.path, isDirectory: &logoDarkIsFile) && !logoDarkIsFile.boolValue,
+        "logo_dark.png must be copied as a normal app resource."
+    )
+
     let rootBundleNames = [
         "MacooInstallerHelper_MacooInstallerHelperApp.bundle",
         "MacooInstallerHelper_MacooInstallerHelperCore.bundle"

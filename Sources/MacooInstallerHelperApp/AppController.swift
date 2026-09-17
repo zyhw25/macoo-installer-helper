@@ -10,12 +10,12 @@ final class AppController: NSObject {
     private let window: NSWindow
     private let dropAreaView: DropAreaView
     private let statusLabel = NSTextField(labelWithString: "")
-    private let anywhereSwitch = MacooSwitch(tintColor: .macooHex(Branding.anywhereSwitchTintHex))
+    private let anywhereSwitch = NSSwitch()
     private let websiteLink = WebsiteLinkButton(
         title: Branding.websiteDisplayName,
-        url: Branding.websiteURL,
-        textColor: .macooHex(Branding.websiteTextColorHex)
+        url: Branding.websiteURL
     )
+    private var logoImageView: DynamicImageView?
     private var manualSettingsRefreshTimer: Timer?
     private var manualSettingsRefreshAttemptsRemaining = 0
     private var expectedManualSettingsState: AnywhereState?
@@ -29,7 +29,7 @@ final class AppController: NSObject {
         self.appRepairService = appRepairService
         self.gatekeeperService = gatekeeperService
         self.window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 440),
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 480),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
@@ -54,7 +54,6 @@ final class AppController: NSObject {
 
     private func configureContent() {
         let contentView = NSView()
-        contentView.translatesAutoresizingMaskIntoConstraints = false
         window.contentView = contentView
 
         let stack = NSStackView()
@@ -64,8 +63,8 @@ final class AppController: NSObject {
         stack.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(stack)
 
-        let logoImageView = makeLogoImageView()
-        stack.addArrangedSubview(logoImageView)
+        let logoView = makeLogoImageView()
+        stack.addArrangedSubview(logoView)
 
         dropAreaView.translatesAutoresizingMaskIntoConstraints = false
         dropAreaView.onAppURLDropped = { [weak self] url in
@@ -90,6 +89,7 @@ final class AppController: NSObject {
         let anywhereTitle = NSTextField(labelWithString: localization.string(.anywhereTitle))
         anywhereTitle.font = .systemFont(ofSize: 16, weight: .semibold)
 
+        anywhereSwitch.translatesAutoresizingMaskIntoConstraints = false
         anywhereSwitch.target = self
         anywhereSwitch.action = #selector(anywhereSwitchChanged(_:))
         anywhereSwitch.setAccessibilityLabel(localization.string(.anywhereTitle))
@@ -103,11 +103,11 @@ final class AppController: NSObject {
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 28),
             stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -28),
-            stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 28),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -28),
+            stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 24),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -20),
 
-            logoImageView.widthAnchor.constraint(equalToConstant: 230),
-            logoImageView.heightAnchor.constraint(equalToConstant: 96),
+            logoView.widthAnchor.constraint(equalToConstant: 230),
+            logoView.heightAnchor.constraint(equalToConstant: 96),
             dropAreaView.widthAnchor.constraint(equalTo: stack.widthAnchor),
             dropAreaView.heightAnchor.constraint(equalToConstant: 165),
             statusLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
@@ -116,26 +116,34 @@ final class AppController: NSObject {
     }
 
     private func makeLogoImageView() -> NSImageView {
-        let imageView = NSImageView()
+        let imageView = DynamicImageView()
         imageView.translatesAutoresizingMaskIntoConstraints = false
-        if let logoURL = logoResourceURL() {
-            imageView.image = NSImage(contentsOf: logoURL)
-        }
         imageView.imageScaling = .scaleProportionallyUpOrDown
         imageView.imageAlignment = .alignCenter
-        imageView.wantsLayer = true
-        imageView.layer?.cornerRadius = 8
-        imageView.layer?.masksToBounds = true
+        imageView.onEffectiveAppearanceChanged = { [weak self] in
+            self?.updateLogoForCurrentAppearance()
+        }
+        self.logoImageView = imageView
+        updateLogoForCurrentAppearance()
         return imageView
     }
 
-    private func logoResourceURL() -> URL? {
+    private func updateLogoForCurrentAppearance() {
+        guard let imageView = logoImageView else { return }
+        let isDark = window.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let logoName = isDark ? "logo_dark" : "logo"
+        if let logoURL = logoResourceURL(named: logoName) ?? logoResourceURL(named: "logo") {
+            imageView.image = NSImage(contentsOf: logoURL)
+        }
+    }
+
+    private func logoResourceURL(named name: String) -> URL? {
         let sourceDirectoryURL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
         let candidates = [
-            Bundle.main.url(forResource: "logo", withExtension: "png"),
-            Bundle.main.resourceURL?.appendingPathComponent("logo.png"),
-            sourceDirectoryURL.appendingPathComponent("Resources/logo.png")
+            Bundle.main.url(forResource: name, withExtension: "png"),
+            Bundle.main.resourceURL?.appendingPathComponent("\(name).png"),
+            sourceDirectoryURL.appendingPathComponent("Resources/\(name).png")
         ]
 
         return candidates.compactMap { $0 }.first { FileManager.default.fileExists(atPath: $0.path) }
@@ -148,6 +156,10 @@ final class AppController: NSObject {
         switch result {
         case .invalidApp:
             statusLabel.stringValue = localization.string(.invalidApp)
+        case .dmgDropped:
+            statusLabel.stringValue = localization.string(.dmgDropped)
+        case .readOnlyVolume:
+            statusLabel.stringValue = localization.string(.readOnlyVolume)
         case .repairedAndOpened:
             statusLabel.stringValue = localization.string(.repairedOpening)
         case .repairFailed:
@@ -157,10 +169,11 @@ final class AppController: NSObject {
         }
     }
 
-    @objc private func anywhereSwitchChanged(_ sender: MacooSwitch) {
+    @objc private func anywhereSwitchChanged(_ sender: NSSwitch) {
         let shouldEnableAnywhere = sender.state == .on
         statusLabel.stringValue = localization.string(shouldEnableAnywhere ? .enablingAnywhere : .restoringDefaultProtection)
 
+        let isMacOS15OrLater = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 15
         let result = gatekeeperService.setAnywhereEnabled(shouldEnableAnywhere)
         switch result {
         case .changed:
@@ -168,7 +181,9 @@ final class AppController: NSObject {
             let state = refreshAnywhereState()
             if shouldEnableAnywhere && state != .on {
                 startManualSettingsRefresh(expected: .on)
-                statusLabel.stringValue = localization.string(.openSettingsEnableAnywhereInstruction)
+                statusLabel.stringValue = localization.string(
+                    isMacOS15OrLater ? .macos15AnywhereInstruction : .openSettingsEnableAnywhereInstruction
+                )
             } else {
                 statusLabel.stringValue = localization.string(.waitingDrop)
             }
@@ -176,9 +191,13 @@ final class AppController: NSObject {
             let expectedState: AnywhereState = shouldEnableAnywhere ? .on : .off
             refreshAnywhereState()
             startManualSettingsRefresh(expected: expectedState)
-            statusLabel.stringValue = localization.string(
-                shouldEnableAnywhere ? .openSettingsEnableAnywhereInstruction : .openSettingsDisableAnywhereInstruction
-            )
+            if shouldEnableAnywhere && isMacOS15OrLater {
+                statusLabel.stringValue = localization.string(.macos15AnywhereInstruction)
+            } else {
+                statusLabel.stringValue = localization.string(
+                    shouldEnableAnywhere ? .openSettingsEnableAnywhereInstruction : .openSettingsDisableAnywhereInstruction
+                )
+            }
         }
     }
 
@@ -196,6 +215,18 @@ final class AppController: NSObject {
             name: NSApplication.didBecomeActiveNotification,
             object: nil
         )
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(themeDidChange(_:)),
+            name: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil
+        )
+    }
+
+    @objc private func themeDidChange(_ notification: Notification) {
+        updateLogoForCurrentAppearance()
+        websiteLink.updateAppearance()
+        dropAreaView.needsDisplay = true
     }
 
     @objc private func applicationDidBecomeActive(_ notification: Notification) {
@@ -248,108 +279,25 @@ final class AppController: NSObject {
         switch state {
         case .on:
             anywhereSwitch.state = .on
-        case .off:
-            anywhereSwitch.state = .off
-        case .unknown:
+        case .off, .unknown:
             anywhereSwitch.state = .off
         }
     }
 }
 
-private final class MacooSwitch: NSControl {
-    var state: NSControl.StateValue = .off {
-        didSet {
-            needsDisplay = true
-            setAccessibilityValue(state == .on ? "1" : "0")
-        }
-    }
+private final class DynamicImageView: NSImageView {
+    var onEffectiveAppearanceChanged: (() -> Void)?
 
-    private let tintColor: NSColor
-
-    init(tintColor: NSColor) {
-        self.tintColor = tintColor
-        super.init(frame: .zero)
-
-        setContentHuggingPriority(.required, for: .horizontal)
-        setContentHuggingPriority(.required, for: .vertical)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        nil
-    }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: 52, height: 28)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let trackRect = bounds.insetBy(dx: 1, dy: 3)
-        let trackPath = NSBezierPath(
-            roundedRect: trackRect,
-            xRadius: trackRect.height / 2,
-            yRadius: trackRect.height / 2
-        )
-        (state == .on ? tintColor : NSColor(calibratedWhite: 0.86, alpha: 1)).setFill()
-        trackPath.fill()
-
-        let knobSize = trackRect.height - 4
-        let knobX = state == .on
-            ? trackRect.maxX - knobSize - 2
-            : trackRect.minX + 2
-        let knobRect = NSRect(
-            x: knobX,
-            y: trackRect.midY - knobSize / 2,
-            width: knobSize,
-            height: knobSize
-        )
-
-        NSGraphicsContext.saveGraphicsState()
-        let shadow = NSShadow()
-        shadow.shadowOffset = NSSize(width: 0, height: -1)
-        shadow.shadowBlurRadius = 2
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.22)
-        shadow.set()
-        NSColor.white.setFill()
-        NSBezierPath(ovalIn: knobRect).fill()
-        NSGraphicsContext.restoreGraphicsState()
-    }
-
-    override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .pointingHand)
-    }
-
-    override var acceptsFirstResponder: Bool {
-        true
-    }
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-        true
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        toggle()
-    }
-
-    override func keyDown(with event: NSEvent) {
-        if event.keyCode == 36 || event.keyCode == 49 {
-            toggle()
-        } else {
-            super.keyDown(with: event)
-        }
-    }
-
-    private func toggle() {
-        state = state == .on ? .off : .on
-        setAccessibilityValue(state == .on ? "1" : "0")
-        sendAction(action, to: target)
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        onEffectiveAppearanceChanged?()
     }
 }
 
 private final class WebsiteLinkButton: NSButton {
     private let url: URL
 
-    init(title: String, url: URL, textColor: NSColor) {
+    init(title: String, url: URL) {
         self.url = url
         super.init(frame: .zero)
 
@@ -367,19 +315,30 @@ private final class WebsiteLinkButton: NSButton {
         setAccessibilityRole(.link)
         setAccessibilityLabel(title)
         setAccessibilityHelp(url.absoluteString)
-
-        attributedTitle = NSAttributedString(
-            string: title,
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 13),
-                .foregroundColor: textColor
-            ]
-        )
+        updateAppearance()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         nil
+    }
+
+    func updateAppearance() {
+        let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let textColor = isDark ? NSColor(calibratedWhite: 0.85, alpha: 1) : NSColor.macooHex(Branding.websiteTextColorHex)
+        attributedTitle = NSAttributedString(
+            string: title,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 13),
+                .foregroundColor: textColor,
+                .underlineStyle: NSUnderlineStyle.single.rawValue
+            ]
+        )
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateAppearance()
     }
 
     override func resetCursorRects() {
@@ -390,10 +349,11 @@ private final class WebsiteLinkButton: NSButton {
         true
     }
 
-    override func mouseDown(with event: NSEvent) {
-        highlight(true)
-        openWebsite()
-        highlight(false)
+    override func mouseUp(with event: NSEvent) {
+        let location = convert(event.locationInWindow, from: nil)
+        if bounds.contains(location) {
+            openWebsite()
+        }
     }
 
     @objc private func openWebsite() {

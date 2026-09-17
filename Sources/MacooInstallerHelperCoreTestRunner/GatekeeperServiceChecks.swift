@@ -61,11 +61,31 @@ func testEnablingAnywhereFallsBackToPrivilegedToggleBeforeOpeningSystemSettings(
     try expectEqual(settingsOpener.openCount, 1)
 }
 
-func testDisablingAnywhereOpensSettingsWithoutRequestingPrivilegesWhenNormalCommandFails() throws {
+func testDisablingAnywhereFallsBackToPrivilegedToggleAndSucceeds() throws {
     let runner = FakeCommandRunner(results: [
         CommandResult(exitCode: 1, standardOutput: "", standardError: "requires root")
     ])
-    let privilegeRunner = FakePrivilegeRunner()
+    let privilegeRunner = FakePrivilegeRunner(results: [
+        CommandResult(exitCode: 0, standardOutput: "", standardError: "")
+    ])
+    let settingsOpener = FakeSettingsOpener()
+    let service = GatekeeperService(commandRunner: runner, privilegeRunner: privilegeRunner, settingsOpener: settingsOpener)
+
+    let result = service.setAnywhereEnabled(false)
+
+    try expectEqual(result, .changed)
+    try expectEqual(runner.commands.first?.arguments, ["--global-enable"])
+    try expectEqual(privilegeRunner.commands.first?.arguments, ["--global-enable"])
+    try expectEqual(settingsOpener.openCount, 0)
+}
+
+func testDisablingAnywhereOpensSettingsWhenPrivilegedCommandAlsoFails() throws {
+    let runner = FakeCommandRunner(results: [
+        CommandResult(exitCode: 1, standardOutput: "", standardError: "requires root")
+    ])
+    let privilegeRunner = FakePrivilegeRunner(results: [
+        CommandResult(exitCode: 1, standardOutput: "", standardError: "cancelled")
+    ])
     let settingsOpener = FakeSettingsOpener()
     let service = GatekeeperService(commandRunner: runner, privilegeRunner: privilegeRunner, settingsOpener: settingsOpener)
 
@@ -73,6 +93,6 @@ func testDisablingAnywhereOpensSettingsWithoutRequestingPrivilegesWhenNormalComm
 
     try expectEqual(result, .requiresManualSettings)
     try expectEqual(runner.commands.first?.arguments, ["--global-enable"])
-    try expectEqual(privilegeRunner.commands, [])
+    try expectEqual(privilegeRunner.commands.first?.arguments, ["--global-enable"])
     try expectEqual(settingsOpener.openCount, 1)
 }

@@ -103,3 +103,15 @@ final class FakeSettingsOpener: SystemSettingsOpening {
         openCount += 1
     }
 }
+
+final class FakeVolumeChecker: VolumeChecking, @unchecked Sendable {
+    var isReadOnlyResult: Bool
+
+    init(isReadOnly: Bool = false) {
+        self.isReadOnlyResult = isReadOnly
+    }
+
+    func isReadOnly(at url: URL) -> Bool {
+        isReadOnlyResult
+    }
+}

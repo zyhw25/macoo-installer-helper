@@ -13,12 +13,17 @@ let tests: [(String, () throws -> Void)] = [
     ("Repair uses structured xattr arguments and opens app", testRepairUsesStructuredXattrArgumentsAndOpensAppAfterVerification),
     ("Repair retries with privileges", testRepairRetriesWithPrivilegesWhenNormalRemovalDoesNotClearQuarantine),
     ("Repair rejects non-app path without commands", testRepairRejectsNonAppPathWithoutRunningCommands),
+    ("Repair rejects DMG file with helpful error", testRepairRejectsDmgFileWithHelpfulError),
+    ("Repair rejects app on read-only volume", testRepairRejectsReadOnlyVolumeApp),
+    ("Ad-hoc sign executes codesign command", testAdHocSignExecutesCodesignCommand),
+    ("Ad-hoc sign falls back to privileges when needed", testAdHocSignFallsBackToPrivilegedWhenNeeded),
     ("Repair removes a real quarantine attribute from a temporary app", testRepairRemovesRealQuarantineAttributeFromTemporaryApp),
     ("Gatekeeper reads disabled assessments as anywhere on", testReadsDisabledAssessmentsAsAnywhereOn),
     ("Gatekeeper enables anywhere with global disable", testEnablesAnywhereWithGlobalDisableCommand),
     ("Gatekeeper disables anywhere with global enable without privilege when possible", testDisablesAnywhereWithGlobalEnableCommandWithoutPrivilegeWhenNormalCommandSucceeds),
     ("Gatekeeper opens settings after failed privileged enable toggle", testEnablingAnywhereFallsBackToPrivilegedToggleBeforeOpeningSystemSettings),
-    ("Gatekeeper disables anywhere without privileged fallback", testDisablingAnywhereOpensSettingsWithoutRequestingPrivilegesWhenNormalCommandFails),
+    ("Gatekeeper disables anywhere with privileged fallback", testDisablingAnywhereFallsBackToPrivilegedToggleAndSucceeds),
+    ("Gatekeeper opens settings when disabling anywhere fails privileged toggle", testDisablingAnywhereOpensSettingsWhenPrivilegedCommandAlsoFails),
     ("Packaged app uses signed-app-compatible resource layout", testPackagedAppUsesSignedAppCompatibleResourceLayout)
 ]
 

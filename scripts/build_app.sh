@@ -4,11 +4,12 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="Macoo安装助手"
 PRODUCT_NAME="MacooInstallerHelper"
-APP_VERSION="1.0.1"
-BUILD_NUMBER="2"
+APP_VERSION="1.1.0"
+BUILD_NUMBER="3"
 ICON_FILE="AppIcon.icns"
 ICON_SOURCE="$ROOT_DIR/ico/$ICON_FILE"
 LOGO_SOURCE="$ROOT_DIR/Sources/MacooInstallerHelperApp/Resources/logo.png"
+LOGO_DARK_SOURCE="$ROOT_DIR/Sources/MacooInstallerHelperApp/Resources/logo_dark.png"
 ARM64_TRIPLE="arm64-apple-macosx11.0"
 X86_64_TRIPLE="x86_64-apple-macosx11.0"
 APP_DIR="$ROOT_DIR/dist/$APP_NAME.app"
@@ -33,6 +34,9 @@ X86_64_BUILD_DIR="$(swift build -c release --triple "$X86_64_TRIPLE" --show-bin-
 /bin/chmod +x "$MACOS_DIR/$PRODUCT_NAME"
 /bin/cp "$ICON_SOURCE" "$RESOURCES_DIR/$ICON_FILE"
 /bin/cp "$LOGO_SOURCE" "$RESOURCES_DIR/logo.png"
+if [[ -f "$LOGO_DARK_SOURCE" ]]; then
+    /bin/cp "$LOGO_DARK_SOURCE" "$RESOURCES_DIR/logo_dark.png"
+fi
 
 /usr/bin/plutil -create xml1 "$CONTENTS_DIR/Info.plist"
 /usr/bin/plutil -insert CFBundleDevelopmentRegion -string en "$CONTENTS_DIR/Info.plist"
